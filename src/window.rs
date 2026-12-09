@@ -174,7 +174,7 @@ mod tests {
     const HOUR: i128 = 3_600 * SECOND;
 
     fn moment(text: &str) -> Moment {
-        Moment::parse(text).expect("a time of day")
+        Moment::parse(text).expect("the text should be a time of day")
     }
 
     #[test]
@@ -185,7 +185,7 @@ mod tests {
         assert!(Moment::parse("noon").is_err());
         assert_eq!(Moment::of(0), None, "unrecorded is not midnight");
         assert_eq!(
-            Moment::of(13 * HOUR + 5 * 60 * SECOND).expect("a time"),
+            Moment::of(13 * HOUR + 5 * 60 * SECOND).expect("a recorded instant should have a time"),
             moment("13:05")
         );
     }
