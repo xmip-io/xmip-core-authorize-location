@@ -24,7 +24,7 @@ pub mod window;
 
 use authorize::{Action, Attempt, Authorizer, Decision};
 use context::{AuthenticatedIdentity, IdentityFacts};
-use std::fmt::Write as _;
+use std::fmt;
 use xcore::{Layer, PartyId};
 
 pub use window::{Moment, Weekday, Window, WindowError};
@@ -153,14 +153,39 @@ impl Admission {
             return None;
         }
 
-        let now = Moment::of(at).map_or_default(|m| m.to_string());
-        let mut reason = format!("'{}' is closed at {now}; open ", self.location);
-        for (index, window) in self.hours.iter().enumerate() {
-            let separator = if index == 0 { "" } else { ", " };
-            write!(reason, "{separator}{window}").expect("writing into a String should not fail");
-        }
+        Some(
+            Closed {
+                location: &self.location,
+                now: Moment::of(at),
+                hours: &self.hours,
+            }
+            .to_string(),
+        )
+    }
+}
 
-        Some(reason)
+/// Why the hours refuse an attempt, written once into the denial:
+/// `'Inbox' is closed at 22:15; open 08:00-17:00, 18:00-20:00`.
+struct Closed<'a> {
+    location: &'a str,
+    now: Option<Moment>,
+    hours: &'a [Window],
+}
+
+impl fmt::Display for Closed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "'{}' is closed at ", self.location)?;
+        if let Some(now) = self.now {
+            now.fmt(f)?;
+        }
+        f.write_str("; open ")?;
+        for (index, window) in self.hours.iter().enumerate() {
+            if index > 0 {
+                f.write_str(", ")?;
+            }
+            window.fmt(f)?;
+        }
+        Ok(())
     }
 }
 
