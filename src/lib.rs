@@ -24,6 +24,7 @@ pub mod window;
 
 use authorize::{Action, Attempt, Authorizer, Decision};
 use context::{AuthenticatedIdentity, IdentityFacts};
+use std::fmt;
 use xcore::{Layer, PartyId};
 
 pub use window::{Moment, Weekday, Window, WindowError};
@@ -152,14 +153,39 @@ impl Admission {
             return None;
         }
 
-        let hours: Vec<String> = self.hours.iter().map(ToString::to_string).collect();
-        let now = Moment::of(at).map_or_default(|m| m.to_string());
+        Some(
+            Closed {
+                location: &self.location,
+                now: Moment::of(at),
+                hours: &self.hours,
+            }
+            .to_string(),
+        )
+    }
+}
 
-        Some(format!(
-            "'{}' is closed at {now}; open {}",
-            self.location,
-            hours.join(", ")
-        ))
+/// Why the hours refuse an attempt, written once into the denial:
+/// `'Inbox' is closed at 22:15; open 08:00-17:00, 18:00-20:00`.
+struct Closed<'a> {
+    location: &'a str,
+    now: Option<Moment>,
+    hours: &'a [Window],
+}
+
+impl fmt::Display for Closed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "'{}' is closed at ", self.location)?;
+        if let Some(now) = self.now {
+            now.fmt(f)?;
+        }
+        f.write_str("; open ")?;
+        for (index, window) in self.hours.iter().enumerate() {
+            if index > 0 {
+                f.write_str(", ")?;
+            }
+            window.fmt(f)?;
+        }
+        Ok(())
     }
 }
 
@@ -274,7 +300,7 @@ mod tests {
                 &tls(Some(PartyId::new(2))),
                 &Attempt::now(Action::Receive, "party-x"),
             )
-            .expect("an opinion");
+            .expect("location should have an opinion");
 
         assert_eq!(
             decision.to_string(),
@@ -314,7 +340,7 @@ mod tests {
         assert_eq!(
             policy()
                 .decide(&facts, &Attempt::now(Action::Receive, "party-x"))
-                .expect("an opinion")
+                .expect("location should have an opinion")
                 .to_string(),
             "denied by location: 'party-x' does not admit mutual-tls=CN=party-x.example"
         );
@@ -323,8 +349,8 @@ mod tests {
     #[test]
     fn a_location_with_hours_refuses_outside_them_and_an_attempt_with_no_clock() {
         let office = Window::between(
-            Moment::parse("08:00").expect("time"),
-            Moment::parse("17:00").expect("time"),
+            Moment::parse("08:00").expect("the time should parse"),
+            Moment::parse("17:00").expect("the time should parse"),
         );
         let policy =
             LocationPolicy::new().admit(Admission::receive("orders").anyone().open(office));
@@ -340,14 +366,14 @@ mod tests {
         assert_eq!(
             policy
                 .decide(&facts, &attempt(19 * HOUR))
-                .expect("an opinion")
+                .expect("location should have an opinion")
                 .to_string(),
             "denied by location: 'orders' is closed at 19:00; open 08:00-17:00"
         );
         assert_eq!(
             policy
                 .decide(&facts, &attempt(0))
-                .expect("an opinion")
+                .expect("location should have an opinion")
                 .to_string(),
             "denied by location: the attempt does not record when it is made, \
              and 'orders' keeps hours"

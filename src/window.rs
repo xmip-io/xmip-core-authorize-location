@@ -9,12 +9,10 @@
 use std::fmt;
 
 use codec::civil::{self, SECONDS_A_DAY};
+use xcore::NANOS_A_SECOND as SECOND;
 
 /// Seconds in one day.
 const DAY: i128 = SECONDS_A_DAY as i128;
-
-/// Nanoseconds in one second.
-const SECOND: i128 = 1_000_000_000;
 
 xcore::declare_error!(WindowError);
 
@@ -64,6 +62,11 @@ impl Moment {
     /// # Errors
     ///
     /// When the text is not a time of day.
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "a ParseIntError says only that a part is not a number, which the refusal \
+                  says with the text"
+    )]
     pub fn parse(text: &str) -> Result<Self, WindowError> {
         let refuse = || WindowError::new(format!("'{text}' is not a time of day as HH:MM"));
         let mut parts = text.trim().split(':');
@@ -174,7 +177,7 @@ mod tests {
     const HOUR: i128 = 3_600 * SECOND;
 
     fn moment(text: &str) -> Moment {
-        Moment::parse(text).expect("a time of day")
+        Moment::parse(text).expect("the text should be a time of day")
     }
 
     #[test]
@@ -185,7 +188,7 @@ mod tests {
         assert!(Moment::parse("noon").is_err());
         assert_eq!(Moment::of(0), None, "unrecorded is not midnight");
         assert_eq!(
-            Moment::of(13 * HOUR + 5 * 60 * SECOND).expect("a time"),
+            Moment::of(13 * HOUR + 5 * 60 * SECOND).expect("a recorded instant should have a time"),
             moment("13:05")
         );
     }
