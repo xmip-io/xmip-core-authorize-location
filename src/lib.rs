@@ -8,8 +8,9 @@
 //! it presents (ADR-0019 clauses 1 and 3); this is the rule that reads those
 //! declarations at the gate. An [`Admission`] names one Location by the
 //! artifact name the attempt carries and the direction it works in, who it
-//! admits — Parties by identifier, identities by the value the gate recorded,
-//! or anyone the gates authenticated — and the hours it keeps.
+//! admits — Parties by identifier, identities by their mechanism and the value
+//! the gate recorded, or anyone the gates authenticated — and the hours it
+//! keeps.
 //!
 //! The policy speaks only for the Locations it names. An attempt on any other
 //! artifact, or on a Work Process, is no opinion and the next policy's
@@ -22,6 +23,7 @@
 
 pub mod window;
 
+use authorize::subject::Subject;
 use authorize::{Action, Attempt, Authorizer, Decision};
 use context::{AuthenticatedIdentity, IdentityFacts};
 use std::fmt;
@@ -58,7 +60,7 @@ pub struct Admission {
     location: String,
     direction: Direction,
     parties: Vec<PartyId>,
-    identities: Vec<String>,
+    identities: Vec<Subject>,
     anyone: bool,
     hours: Vec<Window>,
 }
@@ -94,11 +96,13 @@ impl Admission {
         self
     }
 
-    /// Admit an identity by the value the gate recorded — `CN=party-x.example`,
-    /// a username — whether or not it resolved to a Party.
+    /// Admit an identity by its mechanism and the value the gate recorded —
+    /// `mutual-tls` and `CN=party-x.example` — whether or not it resolved to
+    /// a Party. The same value under another mechanism, a header anyone may
+    /// write say, is another identity.
     #[must_use]
-    pub fn identity(mut self, value: impl Into<String>) -> Self {
-        self.identities.push(value.into());
+    pub fn identity(mut self, mechanism: impl Into<String>, value: impl Into<String>) -> Self {
+        self.identities.push(Subject::identity_by(mechanism, value));
         self
     }
 
@@ -127,7 +131,10 @@ impl Admission {
             || identity
                 .party_id
                 .is_some_and(|party| self.parties.contains(&party))
-            || self.identities.contains(&identity.value)
+            || self
+                .identities
+                .iter()
+                .any(|admitted| admitted.matches(identity))
     }
 
     /// `Some(reason)` where the hours refuse the attempt.
@@ -278,7 +285,7 @@ mod tests {
     fn policy() -> LocationPolicy {
         LocationPolicy::new()
             .admit(Admission::receive("party-x").party(PartyId::new(1)))
-            .admit(Admission::send("Billing").identity("CN=party-x.example"))
+            .admit(Admission::send("Billing").identity("mutual-tls", "CN=party-x.example"))
     }
 
     #[test]
@@ -343,6 +350,26 @@ mod tests {
                 .expect("location should have an opinion")
                 .to_string(),
             "denied by location: 'party-x' does not admit mutual-tls=CN=party-x.example"
+        );
+    }
+
+    #[test]
+    fn a_value_under_another_mechanism_is_another_identity() {
+        let header = IdentityFacts::evaluate(
+            Alignment::None,
+            AuthenticatedIdentity::new(
+                stand_in::username(),
+                "CN=party-x.example",
+                Established::Passed,
+                Verified::Claimed,
+            ),
+            None,
+        );
+
+        assert!(
+            policy()
+                .decide(&header, &Attempt::now(Action::Send, "Billing"))
+                .is_some_and(|decision| !decision.allowed())
         );
     }
 

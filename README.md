@@ -1,6 +1,6 @@
 # xmip-core-authorize-location
 
-Location authorization: whether this Location admits this identity at all — the Parties and identities each Receive or Send Location names, and the hours it keeps. A technology of [xmip-core-authorize](https://github.com/xmip-io/xmip-core-authorize).
+Location authorization: whether this Location admits this identity at all — the Parties, and the identities by mechanism and value, each Receive or Send Location names, and the hours it keeps. A technology of [xmip-core-authorize](https://github.com/xmip-io/xmip-core-authorize).
 
 ## Verification
 
