@@ -1,10 +1,10 @@
 [package]
-name = "xmip-core-authorize-location"
+name = "xmip-core-identity-location"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/xmip-io/xmip-core-authorize-location"
-description = "Location authorization: whether this Location admits this identity at all — the Parties and identities each Receive or Send Location names, and the hours it keeps. A xmip-core-authorize technology."
+repository = "https://github.com/xmip-io/xmip-core-identity-location"
+description = "Location authorization: whether this Location admits this identity at all — the Parties and identities each Receive or Send Location names, and the hours it keeps. A xmip-core-identity technology."
 publish.workspace = true
 
 [lib]
@@ -14,7 +14,7 @@ path = "src/lib.rs"
 # A Technology depends on its parent Capability, never the reverse
 # (repository-model.md). The facts it judges are context's and the layer it
 # answers for is core's; standard library otherwise.
-authorize = { workspace = true }
+identity = { workspace = true }
 context = { workspace = true }
 xcore = { workspace = true }
 # The estate's encoding primitives: the civil calendar's weekday and day.

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! The location authorize technology — a technology of `xmip-core-authorize`.
+//! The location authorize technology — a technology of `xmip-core-identity`.
 //!
 //! One policy at the transport layer: whether this Location admits this
 //! identity at all (ADR-0050 section 5). A Receive Location declares a closed
@@ -23,9 +23,9 @@
 
 pub mod window;
 
-use authorize::subject::Subject;
-use authorize::{Action, Attempt, Authorizer, Decision};
 use context::{AuthenticatedIdentity, IdentityFacts};
+use identity::authorize::subject::Subject;
+use identity::authorize::{Action, Attempt, Authorizer, Decision};
 use std::fmt;
 use xcore::{Layer, PartyId};
 
